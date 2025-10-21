@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">UpliftDaily</string>
+    <string name="title_activity_main">UpliftDaily</string>
+    <string name="package_name">com.uplift.daily</string>
+    <string name="custom_url_scheme">com.uplift.daily</string>
+</resources>

@@ -1,0 +1,26 @@
+Node dependencies
+
+/node_modules
+
+Capacitor Android & iOS build directories
+
+/android/app/build/
+/android/build/
+/android/.gradle
+/android/*.iml
+/ios/App/App.xcodeproj/project.xcworkspace/
+/ios/App/App.xcodeproj/xcuserdata/
+
+Capacitor specific files
+
+/ios/DerivedData/
+capacitor-android.iml
+capacitor-ios.iml
+
+Log files
+
+*.log
+
+Windows temporary files
+
+Thumbs.db

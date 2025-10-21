@@ -1,0 +1,22 @@
+{
+  "name": "uplift-daily-app",
+  "version": "1.0.0",
+  "description": "Daily motivation app built with Capacitor and Firebase.",
+  "main": "index.js",
+  "scripts": {
+    "cap:copy": "npx capacitor copy",
+    "cap:open": "npx capacitor open android"
+  },
+  "keywords": [
+    "capacitor",
+    "android",
+    "web-app"
+  ],
+  "author": "KathickRagu",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}

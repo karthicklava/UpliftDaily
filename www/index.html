@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uplift Daily</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Set Inter Font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light gray background */
+        }
+        /* Custom scrollbar for a smoother look */
+        .card-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .card-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-8 px-4">
+
+<!-- Header -->
+<header class="w-full max-w-lg mb-8">
+    <div class="flex items-center justify-center p-3 rounded-xl bg-white shadow-lg">
+        <h1 class="text-3xl font-extrabold text-indigo-700 tracking-tight">
+            <i data-lucide="cloud-sun" class="inline-block w-8 h-8 mr-2 text-yellow-500"></i>
+            Uplift Daily
+        </h1>
+    </div>
+</header>
+
+<!-- Main Content Area - Mimics a scrollable social media feed -->
+<main id="main-content" class="w-full max-w-lg card-container overflow-y-auto h-[70vh] space-y-6">
+
+    <!-- Motivational Card Container -->
+    <section id="motivation-card" class="bg-white p-6 rounded-2xl shadow-xl border-t-4 border-indigo-500 transition-all duration-300">
+        <div id="card-status" class="text-center mb-4">
+            <p class="text-sm font-semibold text-gray-500 flex items-center justify-center">
+                <i data-lucide="zap" class="w-4 h-4 mr-1 text-yellow-500"></i>
+                <span id="card-message">Your Daily Boost Awaits!</span>
+            </p>
+        </div>
+
+        <!-- Quote/Affirmation Display Area -->
+        <div class="text-center min-h-[150px] flex items-center justify-center">
+            <p id="motivation-text" class="text-2xl font-bold text-gray-800 leading-relaxed italic">
+                Tap the button below to get inspired and start your day positively!
+            </p>
+        </div>
+
+        <!-- Source/Citation Area -->
+        <div id="sources-container" class="mt-4 border-t pt-3 hidden">
+            <p class="text-xs font-medium text-indigo-600 mb-1">Inspiration Source:</p>
+            <div id="sources-list" class="space-y-1">
+                <!-- Sources will be inserted here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Action Section (CTA & Loader) -->
+    <div class="p-4 bg-white rounded-2xl shadow-lg flex flex-col space-y-4">
+        <!-- Generate/Refresh Button -->
+        <button id="generate-button"
+                class="w-full py-3 px-6 bg-indigo-600 text-white font-bold text-lg rounded-full shadow-lg hover:bg-indigo-700 transition duration-150 transform hover:scale-[1.02] focus:outline-none focus:ring-4 focus:ring-indigo-300 active:scale-[0.98]"
+                onclick="loadMotivation()">
+            Get My Daily Uplift
+        </button>
+
+        <!-- Loading Spinner -->
+        <div id="loader" class="text-center hidden">
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500"></div>
+            <p class="text-indigo-600 mt-2 font-medium">Spreading positivity... hang tight! 💖</p>
+        </div>
+
+        <!-- Donate CTA -->
+        <div class="text-center pt-2">
+            <p class="text-sm text-gray-600 mb-2">Feeling positive? Support the mission!</p>
+            <button onclick="handleDonation()"
+                    class="px-5 py-2 bg-green-500 text-white font-semibold rounded-full shadow-md hover:bg-green-600 transition duration-150 transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center mx-auto">
+                <i data-lucide="heart" class="w-4 h-4 mr-2 fill-white"></i>
+                Donate & Spread the Love
+            </button>
+        </div>
+    </div>
+
+    <!-- Placeholder for Donation History (Firestore integration) -->
+    <section class="bg-white p-4 rounded-2xl shadow-md hidden" id="history-section">
+        <h2 class="text-xl font-semibold text-gray-700 mb-3 border-b pb-2">Your Daily Streak</h2>
+        <p id="streak-info" class="text-sm text-gray-500">Loading daily log...</p>
+    </section>
+
+</main>
+
+<!-- Modal for Donation/Alerts (Instead of alert()) -->
+<div id="app-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full transform transition-all">
+        <h3 id="modal-title" class="text-xl font-bold mb-3 text-indigo-700"></h3>
+        <p id="modal-content" class="text-gray-700 mb-4"></p>
+        <button onclick="document.getElementById('app-modal').classList.add('hidden')"
+                class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition">
+            Got It
+        </button>
+    </div>
+</div>
+
+
+<script type="module">
+    // --- FIREBASE IMPORTS ---
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { LOCAL_GEMINI_API_KEY, LOCAL_FIREBASE_CONFIG } from './config.js';
+    // Global Firebase variables provided by the environment
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // Internal state
+    let db = null;
+    let auth = null;
+    let userId = null;
+    let isAuthReady = false;
+
+    // API Configuration
+    const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+    const API_KEY = ""; // Placeholder for Canvas environment key
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${LOCAL_GEMINI_API_KEY}`;
+    const MAX_RETRIES = 5;
+
+    // UI elements
+    const motivationTextEl = document.getElementById('motivation-text');
+    const cardMessageEl = document.getElementById('card-message');
+    const generateButton = document.getElementById('generate-button');
+    const loader = document.getElementById('loader');
+    const sourcesContainer = document.getElementById('sources-container');
+    const sourcesList = document.getElementById('sources-list');
+    const streakInfoEl = document.getElementById('streak-info');
+    const historySection = document.getElementById('history-section');
+
+
+    // --- UTILITY FUNCTIONS ---
+
+    /**
+     * Shows a custom modal instead of the browser alert/confirm.
+     * @param {string} title - The modal title.
+     * @param {string} content - The modal content message.
+     */
+    function showModal(title, content) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-content').textContent = content;
+        document.getElementById('app-modal').classList.remove('hidden');
+    }
+
+    /**
+     * UPI deep link handler.
+     * Sets up the UPI payment link for a minimum of ₹10 using the specified UPI ID.
+     */
+    window.handleDonation = function() {
+        // Updated to user's specified UPI ID and minimum amount
+        const upiId = "karthick.exe-1@okhdfcbank";
+        const amount = 10; // Minimum donation amount in INR
+        const note = "For daily dose of positivity and global love.";
+        const payeeName = "Karthick Uplift Team";
+
+        // Construct the UPI deep link (for native UPI apps on Android)
+        const url = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}.00&cu=INR&tn=${encodeURIComponent(note)}`;
+
+        // Show a success/instruction modal, as direct deep link invocation can be inconsistent
+        // in a web environment, but the URL is correct for a native Android app.
+        showModal(
+            "Support the Mission!",
+            `Thank you for your generosity! We are initiating a payment link for a minimum donation of **₹${amount}**. Please select your UPI application (e.g., GPay, PhonePe) in the next prompt to complete the transaction.`
+        );
+
+          setTimeout(() => {
+    window.location.replace(url);
+}, 100);
+
+    }
+
+
+    // --- FIREBASE LOGIC ---
+
+    /**
+     * Initializes Firebase and handles authentication.
+     */
+    async function initializeFirebase() {
+        try {
+            // Set debug level for easier console inspection
+            setLogLevel('debug');
+            let actualFirebaseConfig = LOCAL_FIREBASE_CONFIG;
+
+            if (!actualFirebaseConfig || !actualFirebaseConfig) {
+                console.error("Firebase config is missing. Running in mock mode.");
+                // In a real scenario, we'd stop here if Firebase was critical.
+            } else {
+                const app = initializeApp(actualFirebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                    console.log("Signed in with custom token.");
+                } else {
+                    await signInAnonymously(auth);
+                    console.log("Signed in anonymously.");
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log("Auth state changed. User ID:", userId);
+                        isAuthReady = true;
+                        // Initial load check can happen here
+                        checkAndSetDailyLog();
+                    } else {
+                        // Should not happen if we sign in anonymously/with token, but handles logout case
+                        console.log("User logged out.");
+                        isAuthReady = false;
+                        // Use a random ID if logged out to avoid app failure
+                        userId = crypto.randomUUID();
+                    }
+                });
+            }
+        } catch (error) {
+            console.error("Firebase initialization or sign-in error:", error);
+        }
+    }
+
+    /**
+     * Gets the Firestore document path for the user's daily log.
+     * @returns {string} The document path.
+     */
+    function getDailyLogPath() {
+        // Path: /artifacts/{appId}/users/{userId}/motivation_data/daily_log
+        return `artifacts/${appId}/users/${userId}/motivation_data/daily_log`;
+    }
+
+    /**
+     * Checks the last opened date and updates the UI accordingly.
+     * This uses the user's local date string for a strict 12 AM reset.
+     */
+    async function checkAndSetDailyLog() {
+        if (!db || !isAuthReady) return;
+
+        // Get today's date based on the user's local timezone
+        const todayLocalStr = new Date().toLocaleDateString();
+        const docRef = doc(db, getDailyLogPath());
+
+        try {
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                const lastOpenedDateLocal = data.lastOpenedDateLocal;
+
+                // Compare local date strings for 12 AM (midnight) reset
+                if (lastOpenedDateLocal === todayLocalStr) {
+                    // User has already opened it today
+                    streakInfoEl.textContent = `You've already received today's uplift (${todayLocalStr})! Come back tomorrow for a new one.`;
+                    generateButton.disabled = true;
+                    generateButton.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+                    generateButton.classList.add('bg-gray-400', 'cursor-not-allowed');
+                    loadMotivation(true); // Load a default or last saved message
+                    historySection.classList.remove('hidden');
+
+                } else {
+                    // New day, allow generation
+                    streakInfoEl.textContent = `Welcome! Let's get your daily boost. Your streak continues!`;
+                    generateButton.disabled = false;
+                    generateButton.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+                    generateButton.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                    historySection.classList.remove('hidden');
+                }
+            } else {
+                // First time user
+                streakInfoEl.textContent = `Welcome to Uplift Daily! Let's start your streak!`;
+                historySection.classList.remove('hidden');
+            }
+        } catch (error) {
+            console.error("Error checking daily log:", error);
+            streakInfoEl.textContent = `Error loading history. You can still generate your uplift!`;
+            // Allow generation on error
+            generateButton.disabled = false;
+        }
+    }
+
+    /**
+     * Marks today's date in Firestore after a quote is generated.
+     * Stores the UTC timestamp and the local date string for the 12 AM reset check.
+     */
+    async function updateDailyLog() {
+        if (!db || !isAuthReady) return;
+        const docRef = doc(db, getDailyLogPath());
+
+        try {
+            const now = new Date();
+            const todayLocalStr = now.toLocaleDateString(); // Store local date for 12 AM reset check
+
+            await setDoc(docRef, {
+                lastOpenedUTC: now, // UTC Timestamp for historical purposes
+                lastOpenedDateLocal: todayLocalStr // Local Date String for strict 12 AM reset
+            });
+
+            generateButton.disabled = true;
+            generateButton.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            generateButton.classList.add('bg-gray-400', 'cursor-not-allowed');
+            streakInfoEl.textContent = `Uplift received today! Streak updated. Come back tomorrow for more.`;
+        } catch (error) {
+            console.error("Error updating daily log:", error);
+            showModal("Database Error", "We had trouble saving your daily log, but your motivation is still valid!");
+        }
+    }
+
+
+    // --- GEMINI API LOGIC ---
+
+    /**
+     * Calls the Gemini API to generate a motivational message.
+     * @param {string} userQuery - The specific prompt for the model.
+     */
+    async function fetchMotivation(userQuery) {
+        const systemPrompt = `You are "Uplift," a motivational bot designed to mimic an inspiring social media card. Generate a single, powerful, positive affirmation or motivational thought. The tone should be encouraging, concise, and focused on personal growth and kindness. Do not include salutations or sign-offs.`;
+
+        const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            tools: [{ "google_search": {} }],
+            systemInstruction: {
+                parts: [{ text: systemPrompt }]
+            },
+        };
+
+        for (let i = 0; i < MAX_RETRIES; i++) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    if (response.status === 429) {
+                        throw new Error('Rate limit exceeded. Retrying...');
+                    }
+                    const errorBody = await response.json();
+                    throw new Error(`API call failed with status ${response.status}: ${errorBody.error?.message || response.statusText}`);
+                }
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title)
+                            .slice(0, 3); // Limit to 3 sources for clean UI
+                    }
+
+                    return { text, sources };
+                } else {
+                    throw new Error("Received an empty or malformed response from the model.");
+                }
+            } catch (error) {
+                console.error(`Attempt ${i + 1} failed:`, error.message);
+                if (i === MAX_RETRIES - 1) {
+                    throw new Error("Failed to fetch motivation after multiple retries. Please check the console.");
+                }
+                // Wait with exponential backoff before retrying
+                await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+            }
+        }
+        throw new Error("Exceeded maximum retry attempts.");
+    }
+
+
+    /**
+     * Main function to handle the button click and motivation generation.
+     * @param {boolean} isInitialLoad - If true, loads a default message instead of updating the log.
+     */
+    window.loadMotivation = async function(isInitialLoad = false) {
+        // Check if user has already generated today (unless it's initial load)
+        if (!isInitialLoad && generateButton.disabled) {
+            showModal("Hold On!", "You've received today's uplift. Come back tomorrow for a fresh dose of inspiration!");
+            return;
+        }
+
+        motivationTextEl.textContent = '';
+        sourcesList.innerHTML = '';
+        sourcesContainer.classList.add('hidden');
+        loader.classList.remove('hidden');
+        generateButton.classList.add('hidden');
+
+        // Updated loading message for the positivity spreading spinner
+        cardMessageEl.textContent = 'Spreading positivity... hang tight! 💖';
+
+        try {
+            const query = "Write a short, powerful, positive affirmation for daily self-improvement and joy, like an inspiring social media quote.";
+            const result = await fetchMotivation(query);
+
+            // Update UI
+            motivationTextEl.textContent = result.text;
+            cardMessageEl.textContent = "Your Daily Uplift! ✨";
+
+            // Display sources
+            if (result.sources && result.sources.length > 0) {
+                result.sources.forEach((source, index) => {
+                    const link = document.createElement('a');
+                    link.href = source.uri;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.className = 'block text-xs text-blue-500 hover:text-blue-700 truncate';
+                    link.textContent = `${index + 1}. ${source.title || 'Inspiration Link'}`;
+                    sourcesList.appendChild(link);
+                });
+                sourcesContainer.classList.remove('hidden');
+            }
+
+            // Only update log and disable button if it's NOT an initial load
+            if (!isInitialLoad) {
+                await updateDailyLog();
+            }
+
+        } catch (error) {
+            console.error("Critical error during motivation load:", error);
+            motivationTextEl.textContent = "Oops! Ran into an error. Please try again in a moment. 😔";
+            cardMessageEl.textContent = "Error loading content.";
+            showModal("API Error", error.message);
+
+            // Re-enable the button if it wasn't already disabled by Firestore check
+            if (!isInitialLoad) {
+                generateButton.disabled = false;
+            }
+
+        } finally {
+            loader.classList.add('hidden');
+            generateButton.classList.remove('hidden');
+            // Re-render lucide icons after content update
+            lucide.createIcons();
+        }
+    }
+
+
+    // --- INITIALIZATION ---
+
+    window.onload = function() {
+        // 1. Initialize Firebase
+        initializeFirebase();
+
+        // 2. Load the motivational quote upon successful auth check
+        // The checkAndSetDailyLog() called inside onAuthStateChanged will either:
+        // a) call loadMotivation(true) if already opened today, or
+        // b) leave the button enabled for the user to click.
+
+        // 3. Initial icon rendering
+        lucide.createIcons();
+    }
+
+</script>
+</body>
+</html>
